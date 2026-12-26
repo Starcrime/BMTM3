@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ title }}</h1><p class="muted">Formulir Mrbh 01. Kolom uang cukup diisi angka tanpa titik, misalnya 2000000.</p></div></div>
+<form method="post">{% csrf_token %}
+{{ form.non_field_errors }}
+{% for sect, fields in sections %}<div class="card"><h2>{{ sect }}</h2><div class="fields">
+{% for f in fields %}<div>{{ f.label_tag }}{{ f }}{{ f.errors }}</div>{% endfor %}</div></div>{% endfor %}
+<button class="btn">Simpan</button></form>
+<script>
+document.querySelectorAll("input.money").forEach(function (el) {
+  var hint = document.createElement("small"); hint.className = "muted";
+  el.insertAdjacentElement("afterend", hint);
+  function show() { var v = el.value.replace(/\D/g, "");
+    hint.textContent = v ? "Rp " + v.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ""; }
+  el.addEventListener("input", show); show();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% load rupiah %}
+{% block title %}{{ template.code }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ template.name }}</h1><p class="muted">{{ template.code }} · {{ app.number }} · {{ app.applicant_name }}</p></div>
+<div class="actions" style="margin:0"><a class="btn ghost" href="{% url 'app_detail' app.pk %}">Kembali</a>
+<a class="btn ghost" target="_blank" href="{% url 'form_print' app.pk template.pk %}">Cetak / PDF</a></div></div>
+{% if template.description %}<div class="card note">{{ template.description|linebreaksbr }}</div>{% endif %}
+{% if not editable %}<div class="card note">Anda hanya dapat melihat form ini. Pengisi: {{ template.get_fill_role_display }}.</div>{% endif %}
+{% if template.scored %}<div class="card"><h2>Hasil sementara</h2><div class="calc">
+{% for s in result.sections %}{% if s.standard %}<div><small>{{ s.section.title }}</small><b>{{ s.score }} / {{ s.standard }}</b></div>{% endif %}{% endfor %}
+<div class="rc rc4"><small>Total skor</small><b>{{ result.total }} / {{ result.max_total }}</b><small>{% if result.conclusion %}{{ result.conclusion }}{% else %}Belum ada kesimpulan{% endif %}{% if template.percent_mode and result.percent %} · {{ result.percent }}%{% endif %}</small></div></div>
+{% if not result.complete %}<p class="muted" style="margin:.75rem 0 0">Belum lengkap: {{ result.missing|length }} isian wajib kosong.</p>{% endif %}</div>{% endif %}
+
+<form method="post">{% csrf_token %}
+{% for sec in sections %}<div class="card"><h2>{{ sec.title }}{% if template.scored and sec.standard %} <span class="muted">· skor {{ sec.score }} / {{ sec.standard }}</span>{% endif %}</h2>
+{% for r in sec.rows %}<div class="q"><div class="qt">{{ r.label }}{% if r.required %} <span class="muted">*</span>{% endif %}</div>
+{% if r.kind == "CHOICE" %}{% for o in r.options %}<label class="opt"><input type="radio" name="f{{ r.id }}" value="{{ o.label }}" {% if o.label == r.value %}checked{% endif %} {% if not editable %}disabled{% endif %}><span>{{ o.label }}</span></label>{% endfor %}
+{% if r.note and editable %}<small class="muted">{{ r.note }}</small>{% endif %}
+{% elif r.kind == "LONG" %}<textarea name="f{{ r.id }}" {% if not editable %}disabled{% endif %}>{{ r.value }}</textarea>
+{% elif r.kind == "NUMBER" %}<input name="f{{ r.id }}" inputmode="decimal" value="{{ r.value }}" {% if not editable %}disabled{% endif %}>
+{% elif r.kind == "DATE" %}<input type="date" name="f{{ r.id }}" value="{{ r.value }}" {% if not editable %}disabled{% endif %}>
+{% else %}<input name="f{{ r.id }}" value="{{ r.value }}" {% if not editable %}disabled{% endif %}>{% endif %}</div>{% endfor %}</div>{% endfor %}
+{% if editable %}<button class="btn">Simpan</button>{% endif %}</form>
+{% endblock %}

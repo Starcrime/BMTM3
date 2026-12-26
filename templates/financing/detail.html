@@ -1,0 +1,68 @@
+{% extends "base.html" %}{% load rupiah %}
+{% block title %}{{ app.number }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ app.number }}</h1>
+<p class="muted">{{ app.financing_type }} · {{ app.get_source_display }}</p></div>
+<div><span class="badge {{ app.badge }}">{{ app.get_status_display }}</span>
+{% if can_edit %} <a class="btn ghost" href="{% url 'app_edit' app.pk %}">Ubah data</a>{% endif %}</div></div>
+
+{% if view_only %}<div class="card note">Saat ini menunggu <b>{{ owner }}</b>. Anda dapat melihat pengajuan ini, tetapi belum ada tindakan untuk peran Anda.</div>{% endif %}
+
+{% if actions %}<div class="card"><h2>Tindakan Anda</h2>
+{% if stage_name %}<p class="muted">Tahap: {{ stage_name }}</p>{% endif %}
+<form method="post">{% csrf_token %}
+<label for="note" class="muted">Catatan (wajib jika mengembalikan atau menolak)</label>
+<textarea id="note" name="note"></textarea>
+<div class="actions">{% for a in actions %}<button class="btn {{ a.style }}" name="action" value="{{ a.code }}">{{ a.label }}</button>{% endfor %}</div>
+</form></div>{% endif %}
+
+<div class="card"><h2>Pemohon</h2><dl class="kv">
+<div><dt>Nama</dt><dd>{{ app.applicant_name }}</dd></div>
+<div><dt>Nomor anggota</dt><dd>{{ app.member.member_no|default:"-" }}{% if app.member.needs_review %} <span class="badge REJECTED">anggota baru</span>{% endif %}</dd></div>
+<div><dt>NIK</dt><dd>{{ app.nik|default:"-" }}</dd></div>
+<div><dt>No HP</dt><dd>{{ app.phone|default:"-" }}</dd></div>
+<div><dt>Alamat</dt><dd>{{ app.address|default:"-" }}</dd></div></dl></div>
+
+<div class="card"><h2>Barang dan pembiayaan</h2><dl class="kv">
+<div><dt>Barang</dt><dd>{{ app.item_name }} {{ app.item_type }}</dd></div>
+<div><dt>Spesifikasi</dt><dd>{{ app.item_spec|default:"-" }}</dd></div>
+<div><dt>Harga</dt><dd class="mono">{{ app.item_price|rupiah }}</dd></div>
+<div><dt>DP</dt><dd class="mono">{{ app.down_payment|rupiah }}</dd></div>
+<div><dt>Pokok pembiayaan</dt><dd class="mono">{{ app.financing_amount|rupiah }}</dd></div>
+<div><dt>Tenor</dt><dd>{{ app.tenor_months }} bulan</dd></div></dl></div>
+
+<div class="card"><h2>Pendapatan dan pengeluaran</h2><dl class="kv">
+<div><dt>Gaji</dt><dd class="mono">{{ app.income_salary|rupiah }}</dd></div>
+<div><dt>Usaha</dt><dd class="mono">{{ app.income_business|rupiah }}</dd></div>
+<div><dt>Pendapatan lain</dt><dd class="mono">{{ app.income_other|rupiah }}</dd></div>
+<div><dt>Sewa rumah</dt><dd class="mono">{{ app.exp_rent|rupiah }}</dd></div>
+<div><dt>Listrik</dt><dd class="mono">{{ app.exp_electricity|rupiah }}</dd></div>
+<div><dt>Transportasi</dt><dd class="mono">{{ app.exp_transport|rupiah }}</dd></div>
+<div><dt>Pendidikan</dt><dd class="mono">{{ app.exp_education|rupiah }}</dd></div>
+<div><dt>Komunikasi</dt><dd class="mono">{{ app.exp_comm|rupiah }}</dd></div>
+<div><dt>Biaya hidup</dt><dd class="mono">{{ app.exp_living|rupiah }}</dd></div>
+<div><dt>Biaya lain</dt><dd class="mono">{{ app.exp_other|rupiah }}</dd></div>
+<div><dt>Cicilan tempat lain</dt><dd class="mono">{{ app.exp_other_installment|rupiah }}</dd></div></dl></div>
+
+<div class="card"><h2>Kemampuan bayar (bahan penilaian)</h2><div class="calc">
+<div><small>Total pendapatan</small><b class="mono">{{ app.total_income|rupiah }}</b></div>
+<div><small>Total pengeluaran</small><b class="mono">{{ app.total_expense|rupiah }}</b></div>
+<div><small>Sisa penghasilan</small><b class="mono">{{ app.surplus|rupiah }}</b></div>
+<div><small>Pokok per bulan (tanpa margin)</small><b class="mono">{{ app.principal_per_month|rupiah }}</b></div>
+<div><small>Beban terhadap sisa penghasilan</small><b>{% if app.burden_ratio is None %}Sisa ≤ 0{% else %}{{ app.burden_ratio }}%{% endif %}</b></div></div></div>
+
+{% include "financing/_analysis.html" %}
+{% include "financing/_forms_panel.html" %}
+{% include "financing/_external_panel.html" %}
+<div class="card"><h2>Lampiran</h2>
+{% if app.ktp_url or app.kk_url or app.signature_url %}
+{% if app.ktp_url %}<a href="{{ app.ktp_url }}" target="_blank" rel="noopener">KTP</a> {% endif %}
+{% if app.kk_url %}<a href="{{ app.kk_url }}" target="_blank" rel="noopener">KK</a> {% endif %}
+{% if app.signature_url %}<a href="{{ app.signature_url }}" target="_blank" rel="noopener">Tanda tangan</a>{% endif %}
+{% else %}<p class="muted">Belum ada lampiran.</p>{% endif %}</div>
+
+<div class="card"><h2>Riwayat</h2>
+{% if history %}<ul class="timeline">{% for h in history %}<li><b>{{ h.label|default:h.action }}</b> oleh {{ h.by|default:"-" }}
+<span class="muted">· {{ h.at|date:"d M Y H:i" }}</span>{% if h.note %}<br>{{ h.note }}{% endif %}</li>{% endfor %}</ul>
+{% else %}<p class="muted">Belum ada tindakan.</p>{% endif %}</div>
+{% endblock %}

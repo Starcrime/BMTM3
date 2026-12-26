@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Masuk{% endblock %}
+{% block content %}<div class="login"><div class="card">
+{% if logo_name %}<img class="logo big" src="{% url 'media_file' logo_name %}" alt="">{% endif %}
+<h1>{{ app_name }}</h1><p class="muted">Masuk ke sistem pembiayaan</p>
+<form method="post">{% csrf_token %}
+{% if form.errors %}<p class="errorlist">Nama pengguna atau kata sandi salah.</p>{% endif %}
+<p><label for="id_username">Nama pengguna</label>{{ form.username }}</p>
+<p><label for="id_password">Kata sandi</label>{{ form.password }}</p>
+<button class="btn" style="width:100%">Masuk</button></form></div></div>{% endblock %}

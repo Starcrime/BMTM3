@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Anggota{% endblock %}
+{% block content %}
+<div class="head"><h1>Anggota</h1></div>
+<form class="filters" method="get"><input name="q" value="{{ q }}" placeholder="Cari nama, nomor anggota, atau NIK" aria-label="Cari"><button class="btn">Cari</button></form>
+<div class="card">{% if members %}<table><thead><tr><th>Nama</th><th>No anggota</th><th>NIK</th><th>No HP</th></tr></thead><tbody>
+{% for m in members %}<tr><td data-label="Nama">{{ m.name }}{% if m.needs_review %} <span class="badge REJECTED">baru</span>{% endif %}</td>
+<td data-label="No anggota">{{ m.member_no|default:"-" }}</td><td data-label="NIK">{{ m.nik|default:"-" }}</td><td data-label="No HP">{{ m.phone|default:"-" }}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p class="muted">Belum ada anggota. Data terisi otomatis saat permohonan masuk.</p>{% endif %}</div>
+{% endblock %}

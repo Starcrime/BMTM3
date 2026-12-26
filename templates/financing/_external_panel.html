@@ -1,0 +1,5 @@
+<div class="card"><h2>Dokumen dari Google Form</h2>
+{% for e in external %}<div class="row" style="align-items:center">
+<span><b>{{ e.source.code }} · {{ e.source.name }}</b><small class="muted">{{ e.label|default:"-" }} · masuk {{ e.imported_at|date:"d M Y H:i" }}</small></span>
+<span class="acts">{% if e.pdf_url %}<a class="btn ghost sm" target="_blank" rel="noopener" href="{{ e.pdf_url }}">Buka PDF</a>{% else %}<small class="muted">PDF belum tersedia</small>{% endif %}</span></div>
+{% empty %}<p class="muted">Belum ada formulir kafil, agunan, atau pemilik agunan yang tertaut ke permohonan ini. Muncul setelah sinkron formulir pendukung.</p>{% endfor %}</div>

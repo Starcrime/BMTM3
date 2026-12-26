@@ -1,0 +1,8 @@
+<div class="card"><h2>Form</h2>
+{% for r in forms_panel %}<div class="row" style="align-items:center">
+<span><b>{{ r.template.code }} · {{ r.template.name }}</b>
+<small class="muted">{{ r.state }}{% if r.entry and r.template.scored and r.entry.total_score is not None %} · skor {{ r.entry.total_score }}{% if r.entry.conclusion %} · {{ r.entry.conclusion }}{% endif %}{% endif %}{% if r.required %} · wajib di tahap ini{% endif %}</small></span>
+<span class="acts"><a class="btn ghost sm" href="{% url 'form_fill' app.pk r.template.pk %}">{% if r.can_fill %}{% if r.entry %}Ubah{% else %}Isi{% endif %}{% else %}Lihat{% endif %}</a>
+{% if r.entry %}<a class="btn ghost sm" target="_blank" href="{% url 'form_print' app.pk r.template.pk %}">Cetak</a>{% endif %}</span></div>
+{% empty %}<p class="muted">Belum ada form untuk jenis pembiayaan ini.</p>{% endfor %}
+<div class="actions"><a class="btn" target="_blank" href="{% url 'memo_print' app.pk %}">Memo usulan (cetak / PDF)</a></div></div>

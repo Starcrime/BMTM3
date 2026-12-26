@@ -1,0 +1,321 @@
+{% extends "base.html" %}{% block title %}Editor {{ template.code }}{% endblock %}
+{% block content %}
+<div class="ed-bar">
+  <div class="ed-crumb"><a href="{% url 'form_editor_list' %}">Editor form</a><span aria-hidden="true">/</span><b>{{ template.code }}</b>
+    <span class="ed-state" id="state" role="status">Tersimpan</span></div>
+  <div class="ed-bar-act">
+    <button type="button" class="btn ghost sm" id="toggle-all">Buka semua</button>
+    <button type="submit" form="editor" class="btn sm">Simpan</button>
+  </div>
+</div>
+
+<form method="post" id="editor" novalidate>{% csrf_token %}
+<input type="hidden" name="payload" id="payload">
+
+<section class="card ed-card">
+  <h2>Pengaturan form</h2>
+  <div class="ed-grid">
+    <div class="span2"><label for="t-name">Nama form</label><input id="t-name" autocomplete="off"></div>
+    <div><label for="t-code">Kode</label><input id="t-code" maxlength="20" autocomplete="off"></div>
+    <div><label for="t-order">Urutan</label><input id="t-order" type="number" min="0" inputmode="numeric"></div>
+    <div><label for="t-role">Diisi oleh</label><select id="t-role">{% for v, l in roles %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+    <div class="ed-switches"><label class="ed-sw"><input type="checkbox" id="t-active"><span>Aktif</span></label>
+      <label class="ed-sw"><input type="checkbox" id="t-scored"><span>Pakai skor</span></label></div>
+    <div class="span4"><label for="t-desc">Petunjuk pengisian <span class="muted">(opsional)</span></label><textarea id="t-desc" rows="2"></textarea></div>
+  </div>
+  <p class="ed-hint" id="code-hint">Kode dipakai sistem untuk mengenali form. Jangan diubah untuk MRBH04, MRBH05B, dan MRBH08.</p>
+
+  <div id="concl-box" class="ed-concl">
+    <h3>Kesimpulan berdasarkan skor</h3>
+    <p class="ed-hint" id="max-hint"></p>
+    <div id="concl-rows"></div>
+    <button type="button" class="ed-link" id="add-concl">+ Tambah kesimpulan</button>
+    <label class="ed-sw"><input type="checkbox" id="t-percent"><span>Batas skor dalam persen dari skor maksimum</span></label>
+  </div>
+</section>
+
+<div class="ed-summary" id="summary"></div>
+<div id="sections"></div>
+<div class="ed-addsec"><button type="button" class="btn ghost" id="add-section">+ Tambah bagian</button></div>
+</form>
+
+<section class="card ed-danger">
+  <div><b>Hapus form</b>
+  <p class="muted">{% if filled %}Sudah diisi pada {{ filled }} permohonan, jadi tidak bisa dihapus. Hilangkan centang Aktif bila tidak dipakai lagi.
+  {% elif required %}Masih diwajibkan di {{ required }} tahap alur. Lepaskan dulu di Alur proses.
+  {% else %}Menghapus form beserta semua pertanyaannya. Tidak bisa dibatalkan.{% endif %}</p></div>
+  <form method="post" action="{% url 'form_editor_delete' template.pk %}" onsubmit="return confirm('Hapus form {{ template.code }}? Tidak bisa dibatalkan.')">{% csrf_token %}
+    <button class="btn danger sm" {% if filled or required %}disabled{% endif %}>Hapus form</button></form>
+</section>
+
+{{ payload|json_script:"payload-data" }}
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById("payload-data").textContent);
+  var KINDS = [["CHOICE", "Pilihan ganda"], ["TEXT", "Jawaban singkat"], ["LONG", "Paragraf"], ["NUMBER", "Angka"], ["DATE", "Tanggal"]];
+  var KIND_LABEL = {}; KINDS.forEach(function (k) { KIND_LABEL[k[0]] = k[1]; });
+  var AUTOS = [["", "Tidak ada"], ["RF", "Rasio fasilitas / pendapatan tahunan"]];
+  var form = document.getElementById("editor");
+  var root = document.getElementById("sections");
+  var scored = document.getElementById("t-scored");
+  var stateEl = document.getElementById("state");
+  var dirty = false, submitting = false;
+
+  function h(tag, props, kids) {
+    var e = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) {
+      var v = props[k];
+      if (k === "text") { e.textContent = v; }
+      else if (k === "value") { e.value = v; }
+      else if (k === "checked") { e.checked = !!v; }
+      else if (k.indexOf("on") === 0) { e.addEventListener(k.slice(2), v); }
+      else { e.setAttribute(k, v); }
+    });
+    (kids || []).forEach(function (c) { if (c) { e.appendChild(c); } });
+    return e;
+  }
+  function val(v) { return (v === null || v === undefined) ? "" : v; }
+  function num(v) { var n = parseFloat(String(v).replace(",", ".")); return isNaN(n) ? null : n; }
+  function fmt(n) { return (Math.round(n * 100) / 100).toString().replace(".", ","); }
+  function autosize(t) { t.style.height = "auto"; t.style.height = (t.scrollHeight + 2) + "px"; }
+  function touch() {
+    dirty = true; stateEl.textContent = "Ada perubahan belum disimpan"; stateEl.classList.add("dirty");
+    recompute();
+  }
+  function iconBtn(text, label, fn, cls) {
+    return h("button", { type: "button", "class": "ed-ib " + (cls || ""), "aria-label": label, title: label, text: text, onclick: function (e) { e.stopPropagation(); fn(e); touch(); } }, []);
+  }
+  function moveUp(n) { var p = n.previousElementSibling; if (p) { n.parentNode.insertBefore(n, p); } }
+  function moveDown(n) { var x = n.nextElementSibling; if (x) { n.parentNode.insertBefore(x, n); } }
+  function growable(el) { el.addEventListener("input", function () { autosize(el); }); return el; }
+
+  /* ---------- opsi jawaban ---------- */
+  function optionRow(o) {
+    var label = growable(h("textarea", { "class": "o-label", rows: "1", placeholder: "Teks pilihan", "aria-label": "Teks pilihan", value: val(o.label) }, []));
+    var row = h("div", { "class": "ed-opt" }, [
+      h("span", { "class": "dot", "aria-hidden": "true" }, []),
+      label,
+      h("input", { "class": "o-score score-in", type: "text", inputmode: "decimal", placeholder: "Skor", "aria-label": "Skor pilihan ini", value: val(o.score) }, []),
+      iconBtn("\u2715", "Hapus pilihan", function () { row.remove(); })
+    ]);
+    return row;
+  }
+  function maxScore(q) {
+    var m = null;
+    q.querySelectorAll(".opts > .ed-opt .o-score").forEach(function (i) { var n = num(i.value); if (n !== null && (m === null || n > m)) { m = n; } });
+    return m;
+  }
+
+  /* ---------- pertanyaan ---------- */
+  function readField(q) {
+    return {
+      id: q.dataset.id || null,
+      label: q.querySelector(".q-label").value,
+      kind: q.querySelector(".q-kind").value,
+      required: q.querySelector(".q-req").checked,
+      auto_source: q.querySelector(".q-auto").value,
+      options: Array.prototype.map.call(q.querySelectorAll(".opts > .ed-opt"), function (o) {
+        return { label: o.querySelector(".o-label").value, score: o.querySelector(".o-score").value };
+      })
+    };
+  }
+
+  function fieldCard(f, open) {
+    var q = h("div", { "class": "ed-q" + (open ? " open" : "") }, []);
+    if (f.id) { q.dataset.id = f.id; }
+    var title = h("span", { "class": "q-title" }, []);
+    var chips = h("span", { "class": "q-chips" }, []);
+    var head = h("button", { type: "button", "class": "ed-qhead", "aria-expanded": open ? "true" : "false" }, [
+      h("span", { "class": "q-no" }, []), title, chips, h("span", { "class": "chev", "aria-hidden": "true", text: "\u25BE" }, [])]);
+    head.addEventListener("click", function () {
+      var o = q.classList.toggle("open"); head.setAttribute("aria-expanded", o ? "true" : "false");
+      if (o) { q.querySelectorAll("textarea").forEach(autosize); }
+    });
+
+    var label = growable(h("textarea", { "class": "q-label", rows: "1", placeholder: "Tulis pertanyaan", "aria-label": "Pertanyaan", value: val(f.label) }, []));
+    var kind = h("select", { "class": "q-kind", "aria-label": "Jenis jawaban" }, KINDS.map(function (k) { return h("option", { value: k[0], text: k[1] }, []); }));
+    kind.value = f.kind || "CHOICE";
+    var opts = h("div", { "class": "opts" }, (f.options || []).map(optionRow));
+    var addOpt = h("button", { type: "button", "class": "ed-link", text: "+ Tambah pilihan", onclick: function () {
+      var r = optionRow({ label: "", score: "" }); opts.appendChild(r); autosize(r.querySelector("textarea")); r.querySelector("textarea").focus(); touch(); } }, []);
+    var choice = h("div", { "class": "choice" }, [opts, addOpt]);
+    var auto = h("select", { "class": "q-auto", id: "auto" + Math.random().toString(36).slice(2) }, AUTOS.map(function (a) { return h("option", { value: a[0], text: a[1] }, []); }));
+    auto.value = f.auto_source || "";
+    var more = h("div", { "class": "ed-more" }, [h("label", { "for": auto.id, text: "Saran jawaban otomatis dari sistem" }, []), auto]);
+    var req = h("input", { "class": "q-req", type: "checkbox", checked: f.required !== false }, []);
+
+    function refresh() {
+      var isChoice = kind.value === "CHOICE";
+      choice.style.display = isChoice ? "" : "none";
+      more.style.display = isChoice ? "" : "none";
+      if (!isChoice) { auto.value = ""; }
+      title.textContent = label.value.trim() || "Pertanyaan tanpa judul";
+      title.classList.toggle("empty", !label.value.trim());
+      chips.innerHTML = "";
+      chips.appendChild(h("span", { "class": "chip", text: KIND_LABEL[kind.value] }, []));
+      if (!req.checked) { chips.appendChild(h("span", { "class": "chip soft", text: "Opsional" }, [])); }
+      var m = maxScore(q);
+      if (scored.checked && isChoice && m !== null) { chips.appendChild(h("span", { "class": "chip gold", text: "maks " + fmt(m) }, [])); }
+    }
+    q._refresh = refresh;
+    form.addEventListener("input", refresh);
+    kind.addEventListener("change", refresh);
+    req.addEventListener("change", refresh);
+
+    var body = h("div", { "class": "ed-qbody" }, [
+      h("div", { "class": "ed-qrow" }, [label, kind]),
+      choice, more,
+      h("div", { "class": "ed-qfoot" }, [
+        h("label", { "class": "ed-sw" }, [req, h("span", { text: "Wajib diisi" }, [])]),
+        h("span", { "class": "grow" }, []),
+        iconBtn("\u2191", "Naikkan pertanyaan", function () { moveUp(q); }),
+        iconBtn("\u2193", "Turunkan pertanyaan", function () { moveDown(q); }),
+        iconBtn("Duplikat", "Duplikat pertanyaan", function () {
+          var c = readField(q); c.id = null; var n = fieldCard(c, true); q.parentNode.insertBefore(n, q.nextSibling); n._refresh(); }, "txt"),
+        iconBtn("Hapus", "Hapus pertanyaan", function () { q.remove(); }, "txt danger")
+      ])
+    ]);
+    q.appendChild(head); q.appendChild(body);
+    refresh();
+    return q;
+  }
+
+  /* ---------- bagian ---------- */
+  function sectionCard(s, open) {
+    var sec = h("div", { "class": "ed-sec card" + (open ? " open" : "") }, []);
+    if (s.id) { sec.dataset.id = s.id; }
+    var count = h("span", { "class": "chip soft sec-count" }, []);
+    var title = h("input", { "class": "sec-title", placeholder: "Judul bagian", "aria-label": "Judul bagian", value: val(s.title) }, []);
+    var std = h("input", { "class": "sec-std score-in", type: "text", inputmode: "decimal", "aria-label": "Skor standar bagian", value: val(s.standard_score) }, []);
+    var fields = h("div", { "class": "fields-list" }, (s.fields || []).map(function (f) { return fieldCard(f, false); }));
+    var toggle = h("button", { type: "button", "class": "ed-ib chevb", "aria-label": "Buka atau tutup bagian", "aria-expanded": open ? "true" : "false", text: "\u25BE" }, []);
+    toggle.addEventListener("click", function () { var o = sec.classList.toggle("open"); toggle.setAttribute("aria-expanded", o ? "true" : "false"); });
+    var top = h("div", { "class": "ed-sectop" }, [toggle, title, count,
+      h("label", { "class": "score-in std-wrap" }, [h("span", { text: "Skor standar" }, []), std]),
+      iconBtn("\u2191", "Naikkan bagian", function () { moveUp(sec); }),
+      iconBtn("\u2193", "Turunkan bagian", function () { moveDown(sec); }),
+      iconBtn("Hapus", "Hapus bagian", function () {
+        if (window.confirm("Hapus bagian ini beserta semua pertanyaannya?")) { sec.remove(); } }, "txt danger")]);
+    var add = h("button", { type: "button", "class": "btn ghost sm", text: "+ Tambah pertanyaan", onclick: function () {
+      var n = fieldCard({ label: "", kind: "CHOICE", required: true, options: [{ label: "", score: "" }, { label: "", score: "" }] }, true);
+      fields.appendChild(n); n.querySelectorAll("textarea").forEach(autosize); n.querySelector(".q-label").focus();
+      sec.classList.add("open"); touch(); } }, []);
+    sec.appendChild(top);
+    sec.appendChild(h("div", { "class": "ed-secbody" }, [fields, add]));
+    sec._count = count; sec._std = std;
+    return sec;
+  }
+
+  /* ---------- kesimpulan ---------- */
+  var conclRows = document.getElementById("concl-rows");
+  function conclRow(score, text) {
+    var row = h("div", { "class": "ed-crow" }, [
+      h("span", { "class": "muted", text: "Skor \u2265" }, []),
+      h("input", { "class": "c-score", type: "text", inputmode: "decimal", "aria-label": "Skor minimal", value: val(score) }, []),
+      h("input", { "class": "c-text", placeholder: "Teks kesimpulan", "aria-label": "Teks kesimpulan", value: val(text) }, []),
+      iconBtn("\u2715", "Hapus kesimpulan", function () { row.remove(); })]);
+    return row;
+  }
+  function loadConclusions(text) {
+    (text || "").split("\n").forEach(function (line) {
+      var i = line.indexOf("="); if (i < 0) { return; }
+      var s = line.slice(0, i).trim(), t = line.slice(i + 1).trim();
+      if (s !== "" && num(s) !== null) { conclRows.appendChild(conclRow(s, t)); }
+    });
+  }
+  function conclText() {
+    return Array.prototype.map.call(conclRows.querySelectorAll(".ed-crow"), function (r) {
+      var s = r.querySelector(".c-score").value.trim(), t = r.querySelector(".c-text").value.trim();
+      return (s !== "" && t) ? s.replace(",", ".") + " = " + t : "";
+    }).filter(Boolean).join("\n");
+  }
+
+  /* ---------- hitung ulang ---------- */
+  function recompute() {
+    var totalMax = 0, nq = 0, secs = root.querySelectorAll(":scope > .ed-sec");
+    secs.forEach(function (sec) {
+      var auto = 0, qs = sec.querySelectorAll(":scope .fields-list > .ed-q");
+      qs.forEach(function (q) {
+        if (q.querySelector(".q-kind").value === "CHOICE") { var m = maxScore(q); if (m !== null) { auto += m; } }
+      });
+      sec._std.placeholder = "otomatis " + fmt(auto);
+      var own = num(sec._std.value);
+      totalMax += own !== null ? own : auto;
+      nq += qs.length;
+      sec._count.textContent = qs.length + " pertanyaan";
+    });
+    document.getElementById("summary").innerHTML = "";
+    var sm = document.getElementById("summary");
+    [secs.length + " bagian", nq + " pertanyaan"].concat(scored.checked ? ["Skor maksimum " + fmt(totalMax)] : []).forEach(function (t) {
+      sm.appendChild(h("span", { "class": "chip", text: t }, []));
+    });
+    document.getElementById("max-hint").textContent = scored.checked ? "Skor maksimum form ini " + fmt(totalMax) + ". Kesimpulan dipilih dari batas tertinggi yang tercapai." : "";
+    root.classList.toggle("noscore", !scored.checked);
+    document.getElementById("concl-box").style.display = scored.checked ? "" : "none";
+    root.querySelectorAll(".ed-q").forEach(function (q) { if (q._refresh) { q._refresh(); } });
+  }
+
+  function collect() {
+    return {
+      template: {
+        name: document.getElementById("t-name").value,
+        code: document.getElementById("t-code").value,
+        order: document.getElementById("t-order").value,
+        description: document.getElementById("t-desc").value,
+        fill_role: document.getElementById("t-role").value,
+        scored: scored.checked,
+        active: document.getElementById("t-active").checked,
+        percent_mode: document.getElementById("t-percent").checked,
+        conclusions_text: conclText()
+      },
+      sections: Array.prototype.map.call(root.querySelectorAll(":scope > .ed-sec"), function (s) {
+        return {
+          id: s.dataset.id || null,
+          title: s.querySelector(".sec-title").value,
+          standard_score: s.querySelector(".sec-std").value,
+          fields: Array.prototype.map.call(s.querySelectorAll(":scope .fields-list > .ed-q"), readField)
+        };
+      })
+    };
+  }
+
+  /* ---------- isi awal ---------- */
+  var t = data.template;
+  document.getElementById("t-name").value = val(t.name);
+  document.getElementById("t-code").value = val(t.code);
+  document.getElementById("t-order").value = val(t.order);
+  document.getElementById("t-desc").value = val(t.description);
+  document.getElementById("t-role").value = t.fill_role;
+  document.getElementById("t-percent").checked = !!t.percent_mode;
+  scored.checked = !!t.scored;
+  document.getElementById("t-active").checked = !!t.active;
+  loadConclusions(t.conclusions_text);
+  data.sections.forEach(function (s, i) { root.appendChild(sectionCard(s, data.sections.length === 1 || i === 0)); });
+  autosize(document.getElementById("t-desc"));
+
+  var anyOpen = false;
+  document.getElementById("toggle-all").addEventListener("click", function () {
+    anyOpen = !anyOpen;
+    root.querySelectorAll(".ed-sec").forEach(function (s) { s.classList.toggle("open", anyOpen); });
+    root.querySelectorAll(".ed-q").forEach(function (q) { q.classList.toggle("open", anyOpen); if (anyOpen) { q.querySelectorAll("textarea").forEach(autosize); } });
+    this.textContent = anyOpen ? "Tutup semua" : "Buka semua";
+  });
+  document.getElementById("add-section").addEventListener("click", function () {
+    var n = sectionCard({ title: "", fields: [] }, true); root.appendChild(n); n.querySelector(".sec-title").focus(); touch();
+  });
+  document.getElementById("add-concl").addEventListener("click", function () { conclRows.appendChild(conclRow("", "")); touch(); });
+  form.addEventListener("input", function (e) { if (e.target.id !== "payload") { touch(); } });
+  form.addEventListener("change", touch);
+  document.getElementById("t-desc").addEventListener("input", function () { autosize(this); });
+  form.addEventListener("submit", function () {
+    submitting = true;
+    document.getElementById("payload").value = JSON.stringify(collect());
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (dirty && !submitting) { e.preventDefault(); e.returnValue = ""; }
+  });
+  recompute();
+  dirty = false; stateEl.textContent = "Tersimpan"; stateEl.classList.remove("dirty");
+})();
+</script>
+{% endblock %}

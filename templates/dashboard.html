@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load rupiah %}
+{% block title %}Beranda{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Beranda</h1><p class="muted">Ringkasan permohonan pembiayaan</p></div>
+{% if can_create %}<a class="btn" href="{% url 'app_new' %}">Input permohonan</a>{% endif %}</div>
+
+<div class="stats">{% for code, label, n in stats %}
+<a class="stat" href="{% url 'app_list' %}?status={{ code }}"><b>{{ n }}</b><span>{{ label }}</span></a>{% endfor %}</div>
+
+<div class="duo">
+<div class="card"><h2>Pengajuan baru</h2>
+{% for a in newest %}<a class="row" href="{% url 'app_detail' a.pk %}">
+<span><b>{{ a.applicant_name }}</b><small class="muted">{{ a.number }} · {{ a.tgl|date:"d M Y" }}</small></span>
+<span class="right"><b class="mono">{{ a.financing_amount|rupiah }}</b><small class="muted">{% if a.owner %}Menunggu {{ a.owner }}{% else %}{{ a.get_status_display }}{% endif %}</small></span></a>
+{% empty %}<p class="muted">Belum ada permohonan.</p>{% endfor %}
+<div class="actions"><a class="btn ghost" href="{% url 'app_list' %}">Lihat lebih banyak</a></div></div>
+
+<div class="card"><h2>Menunggu tindakan Anda{% if todo_total %} ({{ todo_total }}){% endif %}</h2>
+{% for a in todo %}<a class="row" href="{% url 'app_detail' a.pk %}">
+<span><b>{{ a.applicant_name }}</b><small class="muted">{{ a.number }} · {{ a.tgl|date:"d M Y" }}</small></span>
+<span class="right"><b class="mono">{{ a.financing_amount|rupiah }}</b><small class="muted">{{ a.get_status_display }}</small></span></a>
+{% empty %}<p class="muted">Tidak ada yang menunggu tindakan Anda.</p>{% endfor %}
+<div class="actions"><a class="btn ghost" href="{% url 'app_list' %}?tindakan=1">Lihat lebih banyak</a></div></div>
+</div>
+{% endblock %}

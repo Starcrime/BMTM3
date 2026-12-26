@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% block title %}Impor dan sinkron{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Impor dan sinkron</h1>
+<p class="muted">Data yang sudah masuk tidak pernah diduplikasi. Kuncinya nomor permohonan.</p></div></div>
+
+<div class="card"><h2>Sinkron dari Google Sheet</h2>
+{% if configured %}
+<p class="muted">Terhubung ({{ source_hint }}). Hanya permohonan baru yang masuk. Gunakan "Cek dulu" untuk melihat hasilnya tanpa menyimpan.</p>
+<form method="post" class="actions">{% csrf_token %}
+<button class="btn ghost" name="action" value="preview">Cek dulu</button>
+<button class="btn" name="action" value="sync">Sinkron sekarang</button></form>
+<p class="muted">Sinkron otomatis:
+{% if auto.interval %}tiap {{ auto.interval }} menit.{% if auto.at %} Terakhir {{ auto.at|date:"H:i" }}: {{ auto.msg }}.{% else %} Belum berjalan sejak server menyala.{% endif %}
+{% else %}mati. Aktifkan dengan AUTOSYNC_MINUTES di file .env.{% endif %}</p>
+{% else %}
+<p class="muted">Belum terhubung. Isi <b>GOOGLE_SHEET_URL</b> di file .env dengan tautan Google Sheet biasa dari browser, lalu restart server.</p>
+{% endif %}</div>
+
+<div class="card"><h2>Formulir pendukung (MRBH02A, 02B, 03)</h2>
+<p class="muted">Menarik data dan tautan PDF dari Google Form kafil, agunan, dan pemilik agunan, lalu mengaitkannya ke permohonan. Tautan Sheet diisi di Panel admin.</p>
+{% for e in ext_sources %}<div class="row"><span><b>{{ e.source.code }} · {{ e.source.name }}</b>
+<small class="muted">{% if e.configured %}{{ e.total }} isian · {{ e.with_pdf }} sudah ada PDF · {{ e.unlinked }} belum tertaut{% else %}Tautan Sheet belum diisi{% endif %}</small></span></div>
+{% empty %}<p class="muted">Belum ada sumber. Jalankan seed_initial.</p>{% endfor %}
+<form method="post" class="actions">{% csrf_token %}<button class="btn" name="action" value="sync_ext">Sinkron formulir pendukung</button>
+{% if user.is_staff %}<a class="btn ghost" href="{% url 'admin:financing_externalformsource_changelist' %}">Atur sumber</a>{% endif %}</form></div>
+
+<div class="card"><h2>Impor dari file CSV</h2>
+<p class="muted">Untuk data lama, atau saat tidak ada internet. Di Google Sheet: File, Unduh, lalu pilih CSV.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<input type="file" name="file" accept=".csv,text/csv" required>
+<p><label><input type="checkbox" name="dry" value="1" style="width:auto;min-height:auto"> Cek dulu, jangan simpan</label></p>
+<button class="btn" name="action" value="import">Impor file</button></form></div>
+
+<div class="card"><h2>Riwayat</h2>
+{% if logs %}<table><thead><tr><th>Waktu</th><th>Baru</th><th>Dilewati</th><th>Gagal</th><th>Rincian</th></tr></thead><tbody>
+{% for l in logs %}<tr><td data-label="Waktu">{{ l.at|date:"d M Y H:i" }}</td><td data-label="Baru">{{ l.created }}</td><td data-label="Dilewati">{{ l.skipped }}</td>
+<td data-label="Gagal">{{ l.failed }}</td><td data-label="Rincian">{{ l.detail|default:"-"|linebreaksbr }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p class="muted">Belum ada riwayat.</p>{% endif %}</div>
+{% endblock %}

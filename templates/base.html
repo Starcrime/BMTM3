@@ -1,0 +1,30 @@
+{% load static %}<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{% endblock %} · {{ app_name }}</title>
+<link rel="stylesheet" href="{% static 'css/app.css' %}?v={{ css_version }}">
+<style>:root{--pine:{{ theme.primary }};--pine-d:{{ theme.dark }};--pine-soft:{{ theme.soft }}}</style>
+</head><body>
+{% if user.is_authenticated %}
+<input type="checkbox" id="nav" class="nav-toggle" aria-label="Buka menu">
+<div class="topbar"><span class="brandline">{% if logo_name %}<img class="logo" src="{% url 'media_file' logo_name %}" alt="">{% endif %}<strong>{{ app_name }}</strong></span><label for="nav">Menu</label></div>
+<nav class="side">
+  <div class="brand">{% if logo_name %}<img class="logo" src="{% url 'media_file' logo_name %}" alt="">{% endif %}<span>{{ app_name }}<small>Sistem pembiayaan</small></span></div>
+  <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}class="on"{% endif %}>Beranda</a>
+  <a href="{% url 'app_list' %}" {% if 'app_' in request.resolver_match.url_name %}class="on"{% endif %}>Permohonan</a>
+  {% if can_create %}<a href="{% url 'app_new' %}">Input permohonan</a>{% endif %}
+  {% if can_members %}<a href="{% url 'member_list' %}">Anggota</a>{% endif %}
+  {% if can_import %}<a href="{% url 'import_page' %}">Impor dan sinkron</a>{% endif %}
+  <a href="{% url 'settings' %}" {% if request.resolver_match.url_name == 'settings' %}class="on"{% endif %}>Pengaturan</a>
+  {% if is_admin_role %}<a href="{% url 'flow_page' %}">Alur proses</a><a href="{% url 'form_editor_list' %}">Editor form</a>{% endif %}
+  {% if user.is_staff %}<a href="{% url 'admin:index' %}">Panel admin</a>{% endif %}
+  <div class="who">
+    <div class="wholine">{% if avatar_name %}<img class="avatar" src="{% url 'media_file' avatar_name %}" alt="">{% else %}<span class="avatar">{{ user.get_username|slice:":1"|upper }}</span>{% endif %}
+    <span>{{ user.get_full_name|default:user.username }}<br><small style="opacity:.75">{{ role_label|default:"-" }}</small></span></div>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn ghost" style="min-height:36px;margin-top:.6rem">Keluar</button></form></div>
+</nav>
+{% endif %}
+<main>
+{% if messages %}<ul class="msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+{% block content %}{% endblock %}
+</main></body></html>

@@ -1,0 +1,17 @@
+{% load rupiah %}
+<div class="card"><h2>Analisa CR dan DR</h2>
+<div class="calc">
+<div><small>Pendapatan per bulan</small><b class="mono">{{ ratio.income|rupiah }}</b></div>
+<div><small>Pengeluaran per bulan</small><b class="mono">{{ ratio.expense|rupiah }}</b></div>
+<div><small>Sisa pendapatan (pendapatan - pengeluaran)</small><b class="mono">{{ ratio.disposable|rupiah }}</b></div>
+<div><small>Angsuran per bulan (margin {{ ratio.margin }}% per tahun)</small><b class="mono">{{ ratio.installment|rupiah }}</b></div>
+</div>
+<div class="calc" style="margin-top:.75rem">
+<div class="rc {% if ratio.cr_ok %}rc4{% elif ratio.cr_ok is False %}rc1{% endif %}"><small>CR (Cash Ratio): {{ ratio.policy.cr_percent }}% dari pendapatan</small>
+<b>{% if ratio.cr_limit is None %}-{% else %}{{ ratio.cr_limit|rupiah }}{% endif %}</b><small>{{ ratio.cr_label }}{% if ratio.cr_used is not None %} · angsuran memakai {{ ratio.cr_used }}% pendapatan{% endif %}</small></div>
+<div class="rc {% if ratio.dr_ok %}rc4{% elif ratio.dr_ok is False %}rc1{% endif %}"><small>DR (Disposable Ratio): {{ ratio.policy.dr_percent }}% dari sisa pendapatan</small>
+<b>{% if ratio.dr_limit is None %}-{% else %}{{ ratio.dr_limit|rupiah }}{% endif %}</b><small>{{ ratio.dr_label }}{% if ratio.dr_used is not None %} · angsuran memakai {{ ratio.dr_used }}% sisa pendapatan{% endif %}</small></div>
+<div class="rc {% if ratio.verdict %}rc4{% elif ratio.verdict is False %}rc1{% endif %}"><small>Kesimpulan kelayakan</small><b>{{ ratio.verdict_label }}</b><small>Kebijakan: {{ ratio.rule_label }}</small></div>
+<div class="rc rc{{ ratio.rf_score|default:0 }}"><small>Fasilitas / pendapatan tahunan</small><b>{% if ratio.rf is None %}-{% else %}{{ ratio.rf }}%{% endif %}</b><small>{{ ratio.rf_label }}{% if ratio.rf_score %} · skor {{ ratio.rf_score }}{% endif %}</small></div>
+</div>
+<p class="muted" style="margin:.75rem 0 0">Angka di kotak CR dan DR adalah <b>batas angsuran</b> per bulan. Angsuran di atas batas berarti tidak layak menurut rasio itu. CR dan DR bisa berbeda hasilnya; kebijakan penggabungannya diatur Admin di Pengaturan.</p></div>

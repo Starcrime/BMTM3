@@ -1,0 +1,60 @@
+{% load rupiah %}<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ template.code }} {{ app.number }}</title>
+<style>
+body{font:13px/1.55 "Times New Roman",serif;color:#000;margin:0;background:#eee}
+.sheet{max-width:800px;margin:1rem auto;background:#fff;padding:2rem 2.4rem}
+h1,h2{text-align:center;margin:.3rem 0}h1{font-size:1.15rem}h2{font-size:1.05rem}
+.tag{float:right;border:1px solid #000;padding:.3rem .8rem;margin-bottom:.8rem}
+.hd{clear:both;margin:1rem 0}.hd td{padding:.12rem .4rem;vertical-align:top;border:0}.hd td:first-child{width:240px}
+.sub td:first-child{padding-left:1.6rem}
+table{width:100%;border-collapse:collapse;margin:.6rem 0}
+.t th,.t td{border:1px solid #000;padding:.3rem .5rem;text-align:left;vertical-align:top}
+.t th{background:#f0f0f0}.r{text-align:right}.c{text-align:center}
+.bar{margin-bottom:1rem}.bar button,.bar a{font:inherit;padding:.4rem .9rem;margin-right:.5rem}
+.sum{margin:.4rem 0 .4rem 1.2rem}.sum p{margin:.25rem 0}
+.pick{font-weight:bold}.pb{page-break-before:always;margin-top:2rem}
+@media print{body{background:#fff}.sheet{margin:0;padding:0;max-width:none}.bar{display:none}}
+</style></head><body><div class="sheet">
+<div class="bar"><button onclick="window.print()">Cetak / Simpan PDF</button><a href="{% url 'form_fill' app.pk template.pk %}">Kembali</a></div>
+
+{% if template.scored %}
+<div class="tag">FORM : {{ template.code }}</div>
+<h1>{{ template.name|upper }}</h1>
+<table class="hd">
+<tr><td>1. Nomor Anggota</td><td>: {{ app.member.member_no }}</td></tr>
+<tr><td>2. Nama Lengkap</td><td>: {{ app.applicant_name }}</td></tr>
+<tr><td>3. NIK</td><td>: {{ app.nik }}</td></tr>
+<tr><td>4. Nomor Handphone (HP)</td><td>: {{ app.phone }}</td></tr>
+<tr><td>5. Alamat</td><td>: {{ app.address }}</td></tr>
+<tr><td colspan="2">6. Fasilitas Murabahah</td></tr>
+<tr class="sub"><td>a. Jenis / Merk / Type</td><td>: {{ app.item_name }} {{ app.item_type }}</td></tr>
+<tr class="sub"><td>b. Nilai Taksiran</td><td>: {{ app.item_price|rupiah }}</td></tr>
+</table>
+<p><b>7. Hasil Scoring (Lihat Kertas Kerja)</b></p>
+<div class="sum"><p>Total nilai Skoring adalah = <b>{{ result.total }}</b></p>
+{% for s in result.sections %}{% if s.standard %}<p>{{ s.section.title }}, Skor validasi &amp; Profiling = <b>{{ s.score }}</b></p>{% endif %}{% endfor %}</div>
+<p><b>8. Kesimpulan Hasil</b></p>
+<div class="sum">{% for r in ranges %}<p{% if r.label == result.conclusion %} class="pick"{% endif %}>{{ forloop.counter0|add:97|stringformat:"c" }}. {{ r.label }} : {{ r.text }}{% if r.label == result.conclusion %} &nbsp;&#10004;{% endif %}</p>{% endfor %}</div>
+
+<div class="pb"><h1>KERTAS KERJA {{ template.code }}</h1><h2>{{ app.number }} · {{ app.applicant_name }}</h2>
+{% if ratio %}<p>Analisa kelayakan angsuran: CR {{ ratio.cr_label }}, DR {{ ratio.dr_label }}, kesimpulan <b>{{ ratio.verdict_label }}</b>.</p>{% endif %}
+{% for sec in sections %}<table class="t"><tr><th colspan="3">{{ sec.title }}</th></tr>
+{% for r in sec.rows %}<tr><td>{{ r.label }}</td><td>{{ r.saved|default:"-" }}</td><td class="c" style="width:50px">{{ r.score|default:"" }}</td></tr>{% endfor %}</table>{% endfor %}</div>
+
+{% else %}
+<div class="tag">FORM : {{ template.code }}</div>
+<h1>{{ template.name|upper }}</h1>
+<table class="hd">
+<tr><td>Nomor Permohonan</td><td>: {{ app.number }}</td></tr>
+<tr><td>Nama Lengkap</td><td>: {{ app.applicant_name }}</td></tr>
+<tr><td>NIK</td><td>: {{ app.nik }}</td></tr>
+<tr><td>Nomor Handphone (HP)</td><td>: {{ app.phone }}</td></tr>
+<tr><td>Alamat</td><td>: {{ app.address }}</td></tr>
+<tr><td>Objek Murabahah</td><td>: {{ app.item_name }} {{ app.item_type }}</td></tr>
+<tr><td>Nilai Objek / Taksiran</td><td>: {{ app.item_price|rupiah }}</td></tr>
+</table>
+{% for sec in sections %}<table class="t"><tr><th colspan="2">{{ sec.title }}</th></tr>
+{% for r in sec.rows %}<tr><td>{{ r.label }}</td><td style="width:160px">{{ r.saved|default:"-" }}</td></tr>{% endfor %}</table>{% endfor %}
+{% endif %}
+</div></body></html>

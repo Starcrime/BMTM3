@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block title %}Editor form{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Editor form</h1>
+<p class="muted">Satu-satunya tempat mengubah isi form: pertanyaan, pilihan jawaban, skor, dan kesimpulan. Mengisi form untuk sebuah permohonan dilakukan di halaman detail permohonan.</p></div></div>
+
+<div class="card ed-card"><h2>Daftar form</h2>
+{% regroup rows by t.financing_type as groups %}
+{% for g in groups %}
+<h3 class="ed-group">{{ g.grouper }}</h3>
+<div class="ed-list">
+{% for r in g.list %}<div class="ed-item{% if not r.t.active %} off{% endif %}">
+  <a class="ed-item-main" href="{% url 'form_editor' r.t.pk %}">
+    <span class="code">{{ r.t.code }}</span>
+    <span class="nm"><b>{{ r.t.name }}</b>
+      <small class="muted">{{ r.questions }} pertanyaan · diisi {{ r.t.get_fill_role_display }}{% if r.filled %} · terisi di {{ r.filled }} permohonan{% endif %}</small></span>
+    <span class="q-chips">{% if r.t.scored %}<span class="chip gold">Skor</span>{% endif %}{% if r.required %}<span class="chip">Wajib di alur</span>{% endif %}{% if not r.t.active %}<span class="chip soft">Nonaktif</span>{% endif %}</span>
+  </a>
+  <span class="acts"><a class="btn ghost sm" href="{% url 'form_editor' r.t.pk %}">Edit</a>
+  <form method="post" action="{% url 'form_editor_copy' r.t.pk %}">{% csrf_token %}<button class="btn ghost sm">Duplikasi</button></form></span>
+</div>{% endfor %}
+</div>
+{% empty %}<p class="muted">Belum ada form. Jalankan seed_initial atau buat form baru di bawah.</p>{% endfor %}
+</div>
+
+<form method="post" action="{% url 'form_editor_new' %}" class="card ed-card">{% csrf_token %}<h2>Buat form baru</h2>
+<div class="ed-grid">
+<div class="span2"><label for="nf-name">Nama form</label><input id="nf-name" name="name" required></div>
+<div><label for="nf-code">Kode</label><input id="nf-code" name="code" placeholder="MRBH09" maxlength="20" required></div>
+<div><label for="nf-type">Jenis pembiayaan</label><select id="nf-type" name="financing_type">{% for t in types %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select></div>
+</div>
+<div class="actions"><button class="btn">Buat dan edit</button></div></form>
+{% endblock %}

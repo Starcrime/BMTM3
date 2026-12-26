@@ -1,0 +1,47 @@
+{% extends "base.html" %}{% block title %}Pengaturan{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Pengaturan</h1><p class="muted">Profil, foto, dan tampilan</p></div></div>
+
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}
+<h2>Profil saya</h2>
+<div class="wholine" style="margin-bottom:1rem">
+{% if avatar_name %}<img class="avatar big" src="{% url 'media_file' avatar_name %}" alt="">{% else %}<span class="avatar big">{{ user.get_username|slice:":1"|upper }}</span>{% endif %}
+<span><b>{{ user.username }}</b><br><span class="muted">{{ role_label }}</span></span></div>
+{{ pform.non_field_errors }}
+<div class="fields">
+<div>{{ pform.first_name.label_tag }}{{ pform.first_name }}{{ pform.first_name.errors }}</div>
+<div>{{ pform.last_name.label_tag }}{{ pform.last_name }}{{ pform.last_name.errors }}</div>
+<div>{{ pform.phone.label_tag }}{{ pform.phone }}{{ pform.phone.errors }}</div>
+<div>{{ pform.photo.label_tag }}{{ pform.photo }}{{ pform.photo.errors }}
+{% if avatar_name %}<label class="inl"><input type="checkbox" name="{{ pform.remove_photo.html_name }}"> Hapus foto</label>{% endif %}</div>
+<div><label class="inl"><input type="checkbox" name="{{ pform.use_custom_color.html_name }}" {% if pform.use_custom_color.value %}checked{% endif %}> {{ pform.use_custom_color.label }}</label>
+{{ pform.theme_color }}{{ pform.theme_color.errors }}</div></div>
+<div class="actions"><button class="btn" name="save_profile" value="1">Simpan profil</button>
+<a class="btn ghost" href="{% url 'password_change' %}">Ganti kata sandi</a></div></form>
+
+{% if is_admin %}
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}
+<h2>Tampilan aplikasi (semua akun)</h2>
+<p class="muted">Logo dan warna utama bawaan. Tiap akun masih bisa memilih warna pribadi di atas.</p>
+{{ oform.non_field_errors }}
+<div class="fields">
+<div>{{ oform.app_name.label_tag }}{{ oform.app_name }}{{ oform.app_name.errors }}</div>
+<div>{{ oform.primary_color.label_tag }}{{ oform.primary_color }}{{ oform.primary_color.errors }}</div>
+<div>{{ oform.logo.label_tag }}{{ oform.logo }}{{ oform.logo.errors }}
+{% if logo_name %}<img class="logo big" src="{% url 'media_file' logo_name %}" alt="" style="margin-top:.5rem"><label class="inl"><input type="checkbox" name="{{ oform.remove_logo.html_name }}"> Hapus logo</label>{% endif %}</div></div>
+<div class="actions"><button class="btn" name="save_app" value="1">Simpan tampilan</button></div></form>
+
+<form method="post" class="card">{% csrf_token %}{{ rformset.management_form }}
+<h2>Batas analisa CR dan DR</h2>
+<p class="muted"><b>CR (Cash Ratio)</b>: batas angsuran per bulan = persentase CR × pendapatan.
+<b>DR (Disposable Ratio)</b>: batas angsuran per bulan = persentase DR × (pendapatan − pengeluaran). Angsuran di atas batas = tidak layak menurut rasio itu.
+<b>Kebijakan kelayakan</b> menentukan cara menggabungkan keduanya (misalnya keduanya harus layak, atau cukup salah satu).
+<b>Fasilitas / pendapatan tahunan</b> dipakai untuk butir Capacity (d) di MRBH05b. Margin dipakai menghitung angsuran.</p>
+{% for f in rformset %}<h3>{{ f.instance.financing_type }}</h3>{{ f.non_field_errors }}
+{% for h in f.hidden_fields %}{{ h }}{% endfor %}
+<div class="fields">{% for field in f.visible_fields %}{% if "rf_" not in field.name %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}</div>
+<details style="margin-top:1rem"><summary class="muted" style="cursor:pointer">Pengaturan scoring MRBH05b (opsional, biasanya tidak perlu diubah)</summary>
+<div class="fields" style="margin-top:.75rem">{% for field in f.visible_fields %}{% if "rf_" in field.name %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}</div></details>{% endfor %}
+<div class="actions"><button class="btn" name="save_ratio" value="1">Simpan batas CR dan DR</button></div></form>
+{% endif %}
+{% endblock %}
