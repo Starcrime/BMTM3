@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, memostudio
 
 urlpatterns = [
     path("", views.application_list, name="app_list"),
@@ -16,4 +16,8 @@ urlpatterns = [
     path("<int:pk>/memo/", views.memo_print, name="memo_print"),
     path("<int:pk>/form/<int:tid>/", views.form_fill, name="form_fill"),
     path("<int:pk>/form/<int:tid>/cetak/", views.form_print, name="form_print"),
+    path("memo-studio/", memostudio.studio, name="memo_studio"),
+    path("memo-studio/simpan/", memostudio.save, name="memo_studio_save"),
+    path("memo-studio/unggah/", memostudio.upload, name="memo_studio_upload"),
+    path("memo-studio/reset/", memostudio.reset, name="memo_studio_reset"),
 ]

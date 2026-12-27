@@ -8,7 +8,7 @@ from django.db import models
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from core.models import Role
+from core.models import Role, User
 from members.models import Member
 
 RESERVED = {"RETURNED", "APPROVED", "REJECTED"}
@@ -393,3 +393,89 @@ class ExternalFormEntry(models.Model):
         constraints = [models.UniqueConstraint(fields=["source", "row_key"], name="uniq_ext_entry")]
         verbose_name = "Isian formulir pendukung"
         verbose_name_plural = "Isian formulir pendukung"
+
+
+class MemoField(models.Model):
+    """Satu baris data pada memo usulan cetak; isi dan urutannya diatur Admin."""
+    class Source(models.TextChoices):
+        NUMBER = "NUMBER", "Nomor permohonan"
+        DATE = "DATE", "Tanggal cetak"
+        APPLICANT = "APPLICANT", "Nama pemohon"
+        NIK_MEMBER = "NIK_MEMBER", "NIK dan nomor anggota"
+        ADDRESS = "ADDRESS", "Alamat pemohon"
+        ITEM = "ITEM", "Objek murabahah"
+        PRICE_DP = "PRICE_DP", "Harga dan DP"
+        POKOK_TENOR = "POKOK_TENOR", "Pokok pembiayaan dan tenor"
+        INSTALLMENT = "INSTALLMENT", "Angsuran per bulan dan margin"
+        CRDR = "CRDR", "Analisa CR dan DR beserta kesimpulan"
+        RF = "RF", "Fasilitas per pendapatan tahunan"
+        SCORING = "SCORING", "Hasil scoring (form berskor)"
+        AO = "AO", "Nama AO penyusun memo"
+        PHONE = "PHONE", "No HP pemohon"
+        STATUS = "STATUS", "Status permohonan saat ini"
+        TEXT = "TEXT", "Teks tetap (isi kolom Nilai)"
+    financing_type = models.ForeignKey(FinancingType, on_delete=models.CASCADE, related_name="memo_fields")
+    order = models.PositiveIntegerField("Urutan", default=10)
+    label = models.CharField("Label", max_length=80)
+    source = models.CharField("Sumber data", max_length=12, choices=Source.choices)
+    value = models.CharField("Nilai (khusus sumber Teks tetap)", max_length=200, blank=True)
+    active = models.BooleanField("Aktif", default=True)
+
+    class Meta:
+        ordering = ["financing_type", "order", "id"]
+        verbose_name = "Baris data memo"
+        verbose_name_plural = "Baris data memo"
+
+    def __str__(self):
+        return f"{self.order}. {self.label}"
+
+
+class SignatureColumn(models.Model):
+    """Satu kolom tanda tangan pada memo cetak; berlaku menurut nominal pokok."""
+    financing_type = models.ForeignKey(FinancingType, on_delete=models.CASCADE, related_name="signature_columns")
+    order = models.PositiveIntegerField("Urutan", default=10)
+    title = models.CharField("Judul kolom", max_length=60)
+    footer = models.CharField("Keterangan bawah", max_length=60, blank=True)
+    role = models.CharField("Nama dari peran", max_length=20, choices=Role.choices, blank=True)
+    manual_names = models.TextField("Nama manual", blank=True, help_text="Menimpa nama dari peran. Satu nama per baris.")
+    min_amount = models.DecimalField("Berlaku jika pokok mulai (Rp)", max_digits=16, decimal_places=0, null=True, blank=True)
+    max_amount = models.DecimalField("Berlaku jika pokok di bawah (Rp)", max_digits=16, decimal_places=0, null=True, blank=True)
+    active = models.BooleanField("Aktif", default=True)
+
+    class Meta:
+        ordering = ["financing_type", "order", "id"]
+        verbose_name = "Kolom tanda tangan"
+        verbose_name_plural = "Kolom tanda tangan"
+
+    def __str__(self):
+        return self.title
+
+    def applies_to(self, amount):
+        return ((self.min_amount is None or amount >= self.min_amount)
+                and (self.max_amount is None or amount < self.max_amount))
+
+    def names(self):
+        lines = [x.strip() for x in (self.manual_names or "").splitlines() if x.strip()]
+        if lines:
+            return lines
+        if not self.role:
+            return []
+        users = User.objects.filter(profile__role=self.role, is_active=True).order_by("first_name", "username")
+        return [u.get_full_name() or u.username for u in users]
+
+class Signer(models.Model):
+    """Penanda tangan pada satu kolom: nama, jabatan, dan gambar tanda tangan."""
+    column = models.ForeignKey(SignatureColumn, on_delete=models.CASCADE, related_name="signers")
+    order = models.PositiveIntegerField("Urutan", default=10)
+    name = models.CharField("Nama", max_length=80)
+    title = models.CharField("Jabatan (opsional)", max_length=80, blank=True)
+    image = models.FileField("Gambar tanda tangan", upload_to="signatures/", blank=True)
+    active = models.BooleanField("Aktif", default=True)
+
+    class Meta:
+        ordering = ["column", "order", "id"]
+        verbose_name = "Penanda tangan"
+        verbose_name_plural = "Penanda tangan"
+
+    def __str__(self):
+        return self.name

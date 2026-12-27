@@ -31,17 +31,5 @@
 {% if logo_name %}<img class="logo big" src="{% url 'media_file' logo_name %}" alt="" style="margin-top:.5rem"><label class="inl"><input type="checkbox" name="{{ oform.remove_logo.html_name }}"> Hapus logo</label>{% endif %}</div></div>
 <div class="actions"><button class="btn" name="save_app" value="1">Simpan tampilan</button></div></form>
 
-<form method="post" class="card">{% csrf_token %}{{ rformset.management_form }}
-<h2>Batas analisa CR dan DR</h2>
-<p class="muted"><b>CR (Cash Ratio)</b>: batas angsuran per bulan = persentase CR × pendapatan.
-<b>DR (Disposable Ratio)</b>: batas angsuran per bulan = persentase DR × (pendapatan − pengeluaran). Angsuran di atas batas = tidak layak menurut rasio itu.
-<b>Kebijakan kelayakan</b> menentukan cara menggabungkan keduanya (misalnya keduanya harus layak, atau cukup salah satu).
-<b>Fasilitas / pendapatan tahunan</b> dipakai untuk butir Capacity (d) di MRBH05b. Margin dipakai menghitung angsuran.</p>
-{% for f in rformset %}<h3>{{ f.instance.financing_type }}</h3>{{ f.non_field_errors }}
-{% for h in f.hidden_fields %}{{ h }}{% endfor %}
-<div class="fields">{% for field in f.visible_fields %}{% if "rf_" not in field.name %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}</div>
-<details style="margin-top:1rem"><summary class="muted" style="cursor:pointer">Pengaturan scoring MRBH05b (opsional, biasanya tidak perlu diubah)</summary>
-<div class="fields" style="margin-top:.75rem">{% for field in f.visible_fields %}{% if "rf_" in field.name %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}</div></details>{% endfor %}
-<div class="actions"><button class="btn" name="save_ratio" value="1">Simpan batas CR dan DR</button></div></form>
 {% endif %}
 {% endblock %}

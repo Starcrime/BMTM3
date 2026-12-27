@@ -9,10 +9,10 @@ from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from core.models import Role, audit
 from core.roles import ADMIN, role_of
-from . import analysis, exporter, formeditor, formengine, formtools, workflow
+from . import analysis, exporter, formeditor, formengine, formtools, workflow, memodata
 from .forms import ApplicationForm, sectioned
 from .models import FinancingType, FormField, FormSection, FormTemplate
 
@@ -185,6 +185,7 @@ def form_fill(request, pk, tid):
 
 
 @login_required
+@xframe_options_sameorigin
 def form_print(request, pk, tid):
     app, template, entry = _form_context(request, pk, tid)
     sections, result = formengine.build_rows(app, template, entry)
@@ -193,8 +194,21 @@ def form_print(request, pk, tid):
         "ratio": analysis.report(app) if template.scored else None,
         "ranges": formengine.conclusion_ranges(template)})
 
+@login_required
+@xframe_options_sameorigin
+def memo_print(request, pk):
+    """Cetak Memo Usulan Pembiayaan."""
+    app = get_object_or_404(
+        workflow.visible_applications(request.user).select_related("member"),
+        pk=pk
+    )
+    return render(request, "financing/memo_print.html", {
+        "app": app,
+        "ratio": analysis.report(app),
+    })
 
 @login_required
+@xframe_options_sameorigin
 def memo_print(request, pk):
     """Memo usulan: sampul, ceklist syariah, lalu lampiran semua form yang sudah terisi dan PDF pendukung."""
     app = get_object_or_404(workflow.visible_applications(request.user).select_related("member"), pk=pk)
@@ -206,11 +220,15 @@ def memo_print(request, pk):
             sections, result = formengine.build_rows(app, t, e)
             blocks.append({"template": t, "entry": e, "sections": sections, "result": result})
     memo = next((b for b in blocks if b["template"].code == "MRBH08"), None)
+    scoring = next((b for b in blocks if b["template"].scored), None)
     return render(request, "financing/memo_print.html", {
         "app": app, "ratio": analysis.report(app), "memo": memo,
-        "scoring": next((b for b in blocks if b["template"].scored), None),
         "lampiran": [b for b in blocks if b["template"].code != "MRBH08"],
-        "external": app.external_entries.select_related("source")})
+        "external": app.external_entries.select_related("source"),
+        "scoring": scoring,
+        "pairs": memodata.pairs(memodata.memo_rows(app, memo, scoring)),
+        "signs": memodata.sign_columns(app),
+        })
 
 
 # ---------------------------------------------------------------------------

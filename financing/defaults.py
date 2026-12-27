@@ -255,3 +255,35 @@ def migrate_ratio_v3():
     n = FormField.objects.filter(auto_source="CR").update(auto_source="RF")
     FormField.objects.filter(auto_source="DR").update(auto_source="")
     return n
+
+
+
+MEMO_FIELDS = [
+    (10, "Nomor Permohonan", "NUMBER"), (20, "Tanggal", "DATE"), (30, "Nama Pemohon", "APPLICANT"),
+    (40, "NIK / No. Anggota", "NIK_MEMBER"), (50, "Alamat", "ADDRESS"), (60, "Objek Murabahah", "ITEM"),
+    (70, "Harga / DP", "PRICE_DP"), (80, "Pokok Pembiayaan", "POKOK_TENOR"),
+    (90, "Angsuran per Bulan", "INSTALLMENT"), (100, "Analisa CR dan DR", "CRDR"),
+    (110, "Fasilitas / Pendapatan Tahunan", "RF"), (120, "Hasil Scoring (MRBH05B)", "SCORING"),
+    (130, "Disusun oleh (AO)", "AO"),
+]
+SIGN_COLUMNS = [
+    (10, "DIAJUKAN OLEH", "Account Officer", "AO", None, None),
+    (20, "CHECKER", "Manager", "MANAGER", None, None),
+    (30, "KOMITE PEMBIAYAAN", "Komite Pembiayaan", "KOMITE", LIMIT, None),
+    (40, "MENYETUJUI", "Ketua", "KETUA", None, None),
+]
+
+def seed_memo_config(ftype):
+    """Baris data memo dan kolom tanda tangan bawaan. Tidak menimpa yang sudah ada."""
+    from .models import MemoField, SignatureColumn
+    made = 0
+    if not MemoField.objects.filter(financing_type=ftype).exists():
+        for o, label, src in MEMO_FIELDS:
+            MemoField.objects.create(financing_type=ftype, order=o, label=label, source=src, active=(src != "AO"))
+        made += len(MEMO_FIELDS)
+    if not SignatureColumn.objects.filter(financing_type=ftype).exists():
+        for o, title, footer, role, lo, hi in SIGN_COLUMNS:
+            SignatureColumn.objects.create(financing_type=ftype, order=o, title=title, footer=footer,
+                                           role=role, min_amount=lo, max_amount=hi)
+        made += len(SIGN_COLUMNS)
+    return made

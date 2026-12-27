@@ -1,14 +1,20 @@
 from django.contrib import admin
 
 from .formtools import copy_template as _copy_template
-from .models import (Application, ExternalFormEntry, ExternalFormSource, FinancingType, RatioPolicy, StatusHistory,
-                     WorkflowStage)
+from .models import (Application, ExternalFormEntry, ExternalFormSource, FinancingType, FormEntry,
+                     FormField, FormSection, FormTemplate, MemoField, RatioPolicy, SignatureColumn,
+                     StatusHistory, WorkflowStage)
 
 
 @admin.register(FinancingType)
 class FinancingTypeAdmin(admin.ModelAdmin):
-    list_display = ("code", "name", "active")
+    list_display = ("code", "name", "active", "memo_link")
     actions = ["duplicate"]
+    def memo_link(self, obj):
+        from django.urls import reverse
+        from django.utils.html import format_html
+        return format_html('<a href="{}?ftype={}">Studio memo &amp; tanda tangan</a>', reverse("memo_studio"), obj.pk)
+    memo_link.short_description = "Memo & tanda tangan"
 
     @admin.action(description="Duplikasi jenis pembiayaan beserta tahap alur dan form")
     def duplicate(self, request, queryset):
@@ -55,7 +61,8 @@ class WorkflowStageAdmin(admin.ModelAdmin):
 
 @admin.register(RatioPolicy)
 class RatioPolicyAdmin(admin.ModelAdmin):
-    list_display = ("financing_type", "cr_percent", "dr_percent", "eligibility_rule", "margin_percent")
+    list_display = ("financing_type", "cr_percent", "dr_percent", "rf_t1", "rf_t2", "rf_t3",
+                    "margin_percent", "eligibility_rule")
 
 
 class HistoryInline(admin.TabularInline):
@@ -86,3 +93,5 @@ class ExternalFormEntryAdmin(admin.ModelAdmin):
     list_filter = ("source",)
     search_fields = ("label", "row_key", "application__number")
     raw_id_fields = ("application",)
+
+

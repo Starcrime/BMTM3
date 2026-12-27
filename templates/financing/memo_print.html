@@ -4,46 +4,33 @@
 <style>
 body{font:13px/1.5 "Times New Roman",serif;color:#000;margin:0;background:#eee}
 .sheet{max-width:800px;margin:1rem auto;background:#fff;padding:2rem 2.4rem}
-h1,h2,h3{margin:.3rem 0}h1{font-size:1.3rem;text-align:center}h2{font-size:1.05rem;text-align:center}h3{font-size:1rem}
+h1,h2{margin:.3rem 0}h1{font-size:1.3rem;text-align:center}h2{font-size:1.05rem;text-align:center}
 .hd td{padding:.1rem .4rem;vertical-align:top;border:0}.hd td:first-child{width:210px}
 table{width:100%;border-collapse:collapse;margin:.6rem 0}
 .t th,.t td{border:1px solid #000;padding:.3rem .5rem;text-align:left;vertical-align:top}
 .t th{background:#f0f0f0}.r{text-align:right}.c{text-align:center}
 .bar{margin-bottom:1rem}.bar button,.bar a{font:inherit;padding:.4rem .9rem;margin-right:.5rem}
-.box{border:1px solid #000;padding:.5rem .8rem;margin:.6rem 0}.pb{page-break-before:always;margin-top:2rem}
 @media print{body{background:#fff}.sheet{margin:0;padding:0;max-width:none}.bar{display:none}}
 </style></head><body><div class="sheet">
 <div class="bar"><button onclick="window.print()">Cetak / Simpan PDF</button><a href="{% url 'app_detail' app.pk %}">Kembali</a></div>
 
-<h1>MEMO USULAN PEMBIAYAAN</h1><h2>{{ app_name|upper }}</h2>
+<h1>MEMO USULAN PEMBIAYAAN</h1><h2>BMT M3</h2>
 <table class="hd">
 <tr><td>Nomor Permohonan</td><td>: {{ app.number }}</td></tr>
 <tr><td>Tanggal</td><td>: {% now "d F Y" %}</td></tr>
 <tr><td>Nama Pemohon</td><td>: {{ app.applicant_name }}</td></tr>
-<tr><td>NIK / No. Anggota</td><td>: {{ app.nik }} / {{ app.member.member_no|default:"-" }}</td></tr>
-<tr><td>Alamat</td><td>: {{ app.address }}</td></tr>
+<tr><td>NIK</td><td>: {{ app.nik|default:"-" }}</td></tr>
+<tr><td>Alamat</td><td>: {{ app.address|default:"-" }}</td></tr>
 <tr><td>Objek Murabahah</td><td>: {{ app.item_name }} {{ app.item_type }}</td></tr>
 <tr><td>Harga / DP</td><td>: {{ app.item_price|rupiah }} / {{ app.down_payment|rupiah }}</td></tr>
 <tr><td>Pokok Pembiayaan</td><td>: {{ app.financing_amount|rupiah }} · tenor {{ app.tenor_months }} bulan</td></tr>
-<tr><td>Angsuran per Bulan</td><td>: {{ ratio.installment|rupiah }} (margin {{ ratio.margin }}% per tahun)</td></tr>
-<tr><td>Analisa CR dan DR</td><td>: CR {{ ratio.cr_label }} (batas {{ ratio.cr_limit|default:"-" }}) · DR {{ ratio.dr_label }} (batas {{ ratio.dr_limit|default:"-" }}) · <b>{{ ratio.verdict_label }}</b></td></tr>
-<tr><td>Fasilitas / Pendapatan Tahunan</td><td>: {{ ratio.rf|default:"-" }}%</td></tr>
-{% if scoring %}<tr><td>Hasil Scoring ({{ scoring.template.code }})</td><td>: <b>{{ scoring.result.total }}</b> dari {{ scoring.result.max_total }} · {{ scoring.result.conclusion|default:"-" }}</td></tr>{% endif %}
 </table>
 
-{% if memo %}{% for sec in memo.sections %}<table class="t"><tr><th colspan="2">{{ sec.title }}</th></tr>
-{% for r in sec.rows %}<tr><td>{{ r.label }}</td><td style="width:230px">{{ r.saved|default:"-" }}</td></tr>{% endfor %}</table>{% endfor %}
-<p>Disusun oleh: {{ memo.entry.filled_by.get_full_name|default:memo.entry.filled_by.username }}</p>
-{% else %}<div class="box">Form MRBH08 (ceklist syariah dan usulan AO) belum diisi.</div>{% endif %}
-
-<h3>Lampiran</h3>
-<table class="t"><tr><th>Dokumen</th><th>Keterangan</th></tr>
-{% for b in lampiran %}<tr><td>{{ b.template.code }} · {{ b.template.name }}</td><td>{% if b.template.scored %}Skor {{ b.result.total }}{% else %}{{ b.entry.complete|yesno:"Lengkap,Belum lengkap" }}{% endif %}</td></tr>{% endfor %}
-{% for e in external %}<tr><td>{{ e.source.code }} · {{ e.source.name }}{% if e.label %} ({{ e.label }}){% endif %}</td><td>{% if e.pdf_url %}{{ e.pdf_url }}{% else %}PDF belum tersedia{% endif %}</td></tr>{% endfor %}
+<h3>Pengajuan dan Persetujuan</h3>
+<table class="t">
+<tr><th class="c">DIAJUKAN OLEH</th><th class="c">CHECKER</th><th class="c">MENYETUJUI</th></tr>
+<tr style="height:90px"><td></td><td></td><td></td></tr>
+<tr><td class="c"><b>{{ app.applicant_name }}</b></td><td class="c"><b>Manager</b></td><td class="c"><b>Ketua</b></td></tr>
+<tr><td class="c">Account Officer</td><td class="c">Manager</td><td class="c">Ketua</td></tr>
 </table>
-
-{% for b in lampiran %}<div class="pb"><h2>FORM {{ b.template.code }}</h2><h2>{{ b.template.name|upper }}</h2>
-{% if b.template.scored %}<div class="box"><b>Skor {{ b.result.total }} dari {{ b.result.max_total }}</b> · {{ b.result.conclusion|default:"-" }}</div>{% endif %}
-{% for sec in b.sections %}<table class="t"><tr><th colspan="{% if b.template.scored %}3{% else %}2{% endif %}">{{ sec.title }}</th></tr>
-{% for r in sec.rows %}<tr><td>{{ r.label }}</td><td{% if not b.template.scored %} style="width:160px"{% endif %}>{{ r.saved|default:"-" }}</td>{% if b.template.scored %}<td class="c" style="width:50px">{{ r.score|default:"" }}</td>{% endif %}</tr>{% endfor %}</table>{% endfor %}</div>{% endfor %}
 </div></body></html>

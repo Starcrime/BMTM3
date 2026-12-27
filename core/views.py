@@ -14,10 +14,7 @@ from django.urls import reverse_lazy
 from django.utils._os import safe_join
 
 from financing import workflow
-from django.forms import modelformset_factory
 
-from financing.forms import RatioPolicyForm
-from financing.models import FinancingType, RatioPolicy
 from .forms import AppSettingForm, ProfileForm
 from .models import AppSetting, Profile, audit
 from .roles import ADMIN, role_of
@@ -53,6 +50,7 @@ def media_file(request, path):
 
 
 @login_required
+@login_required
 def settings_page(request):
     user = request.user
     profile, _ = Profile.objects.get_or_create(user=user)
@@ -62,11 +60,6 @@ def settings_page(request):
         "first_name": user.first_name, "last_name": user.last_name, "phone": profile.phone,
         "use_custom_color": bool(profile.theme_color), "theme_color": profile.theme_color or org.primary_color})
     oform = AppSettingForm(instance=org, prefix="o")
-    for ft in FinancingType.objects.all():
-        RatioPolicy.for_type(ft)
-    RatioSet = modelformset_factory(RatioPolicy, form=RatioPolicyForm, extra=0)
-    ratio_qs = RatioPolicy.objects.select_related("financing_type").order_by("financing_type__name")
-    rformset = RatioSet(queryset=ratio_qs, prefix="r")
     if request.method == "POST":
         if "save_profile" in request.POST:
             pform = ProfileForm(request.POST, request.FILES, prefix="p")
@@ -101,15 +94,8 @@ def settings_page(request):
                 audit(user, "settings.app", obj.app_name, "", request)
                 messages.success(request, "Tampilan aplikasi disimpan.")
                 return redirect("settings")
-        elif "save_ratio" in request.POST and is_admin:
-            rformset = RatioSet(request.POST, queryset=ratio_qs, prefix="r")
-            if rformset.is_valid():
-                rformset.save()
-                audit(user, "settings.ratio", "CR/DR", "", request)
-                messages.success(request, "Batas CR dan DR disimpan.")
-                return redirect("settings")
     return render(request, "core/settings.html", {"pform": pform, "oform": oform, "is_admin": is_admin,
-                                                    "profile": profile, "org": org, "rformset": rformset})
+                                                  "profile": profile, "org": org})
 
 
 class PasswordChange(SuccessMessageMixin, PasswordChangeView):
